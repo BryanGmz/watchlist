@@ -20,7 +20,13 @@ let cached: Env | null = null;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse(process.env);
+  const e = process.env;
+  // Accept Supabase's newer variable names too (URL from the public var, sb_secret_ key).
+  const parsed = schema.safeParse({
+    ...e,
+    SUPABASE_URL: e.SUPABASE_URL || e.NEXT_PUBLIC_SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY,
+  });
   if (!parsed.success) {
     throw new ConfigError(`Variables de entorno inválidas: ${parsed.error.issues.map((i) => i.path.join(".")).join(", ")}`);
   }
