@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Watchlist
 
-## Getting Started
+Mi colección de anime, películas y series: **Pendientes · Viendo · Vistas**, con portadas, géneros, año y puntuación que se completan solos desde **AniList** (anime) y **TMDB** (películas y series).
 
-First, run the development server:
+- Lista pública de solo lectura; solo el dueño (con contraseña) puede editar.
+- Orden por mejor valoradas, popularidad, año, título o calificación propia. Filtros por tipo, formato, géneros y favoritas.
+- Agregar títulos buscándolos (autocompletado) o pegando varios a la vez, uno por línea.
+- Franquicias agrupadas (temporadas, películas, OVAs relacionadas).
+- Importación inicial de las listas en `data/raw/` con revisión de coincidencias dudosas.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Arquitectura
+
+```
+src/
+├── shared/                 Contrato compartido front ↔ back (tipos de dominio, esquemas Zod, etiquetas)
+├── server/                 BACKEND (protegido con `server-only`, sin React ni Next)
+│   ├── container.ts        Raíz de composición: decide implementaciones (inyección de dependencias)
+│   ├── config/env.ts       Variables de entorno validadas con Zod
+│   ├── auth/               Sesión de administrador (JWT HS256 en cookie httpOnly)
+│   ├── services/           Casos de uso: títulos, importación, metadatos, franquicias, reglas de matching
+│   ├── repositories/       Puerto TitleRepository + adaptadores Supabase y en memoria
+│   ├── providers/          Adaptadores AniList (GraphQL, consultas en lote) y TMDB, + mock offline
+│   ├── import/             Parser de las listas escritas a mano
+│   └── lib/                Errores tipados y similitud de textos
+├── app/
+│   ├── api/**/route.ts     Controladores delgados: validan, verifican sesión y llaman al servicio
+│   └── (páginas)           /, /estadisticas, /importar
+├── features/               FRONTEND por funcionalidad (biblioteca, importación, estadísticas, auth)
+├── components/ui/          Componentes visuales reutilizables
+└── lib/                    Cliente HTTP tipado + hooks de TanStack Query
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Reglas:
+- El frontend **solo** habla con `/api/*`; nunca con la base de datos ni con AniList/TMDB.
+- Los route handlers no tienen lógica de negocio: `parse → requireAdmin → service → respuesta`.
+- Los servicios dependen de **interfaces** (`TitleRepository`, `AnimeProvider`, `GeneralProvider`); cambiar Supabase por otra base de datos, o mover `src/server` a NestJS, no toca el frontend.
+- La base de datos tiene RLS activado sin políticas públicas: solo el servidor (con la service role key) puede leer o escribir.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Puesta en marcha
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1. Supabase
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. Abre **SQL Editor**, pega el contenido de `supabase/migrations/0001_init.sql` y ejecútalo.
+3. En **Project Settings → API** copia la *Project URL* y la clave **service_role**.
 
-## Learn More
+### 2. TMDB
+En [themoviedb.org](https://www.themoviedb.org/settings/api) → *API*, copia la **API Read Access Token**.
 
-To learn more about Next.js, take a look at the following resources:
+### 3. Vercel
+1. *Add New → Project* → importa este repositorio (Next.js se detecta solo).
+2. En **Environment Variables** agrega las de `.env.example`:
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_API_KEY`, `ADMIN_PASSWORD`, `SESSION_SECRET`.
+3. *Deploy*.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 4. Cargar tus listas
+1. Abre la app → **Entrar** con tu `ADMIN_PASSWORD`.
+2. **Importar → Cargar lista inicial** (inserta las ~1100 líneas de `data/raw/`).
+3. **Empezar**: la página completa los datos por lotes respetando el límite de AniList (deja la pestaña abierta; si la cierras, retoma donde quedó).
+4. Revisa los marcados como **Por revisar** y elige el título correcto con un clic.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Desarrollo local
 
-## Deploy on Vercel
+```bash
+npm install
+cp .env.example .env.local   # o usa DATA_DRIVER=memory y METADATA_DRIVER=mock para trabajar sin servicios
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Script | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Build de producción |
+| `npm test` | Tests unitarios (parser, matching, franquicias) |
+| `npm run typecheck` / `npm run lint` | Tipos y lint |
+| `npm run seed:build` | Regenera `data/seed.json` desde `data/raw/*.txt` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/titles?status=&q=&genres=&kind=&format=&favorite=&needsReview=&sort=&page=&limit=` | público |
+| GET | `/api/titles/:id` (incluye franquicia) | público |
+| POST | `/api/titles` `{source, externalId, status}` o `{query, status}` | admin |
+| PATCH / DELETE | `/api/titles/:id` | admin |
+| GET / POST | `/api/titles/:id/match` (candidatos / fijar coincidencia) | admin |
+| GET | `/api/search?q=&scope=all\|anime\|other` | admin |
+| GET | `/api/stats` | público |
+| POST | `/api/import/seed`, `/api/import/run`, `/api/import/requeue`, `/api/import/franchises` | admin |
+| GET/POST | `/api/auth/session`, `/api/auth/login`, `/api/auth/logout` | — |
