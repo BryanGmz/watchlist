@@ -2,11 +2,28 @@
 
 import { useState } from "react";
 import { Header } from "@/features/library/header";
-import { useStats } from "@/lib/queries";
+import Link from "next/link";
+import { useProfile, useSession, useStats } from "@/lib/queries";
 import { KIND_LABELS } from "@/shared/labels";
 
-export function StatsPage() {
-  const { data: s, isLoading } = useStats();
+export function StatsPage({ username }: { username?: string }) {
+  const { data: session } = useSession();
+  const profile = useProfile(username);
+  const ready = username ? profile.isSuccess : Boolean(session?.profile);
+  const { data: s, isLoading } = useStats(username, ready);
+  const owner = profile.data?.profile;
+
+  if (!username && session && !session.profile) {
+    return (
+      <>
+        <Header />
+        <main className="mx-auto max-w-xl px-6 py-24 text-center">
+          <p className="text-lg font-semibold">Entra para ver tus estadísticas</p>
+          <Link href="/entrar" className="text-accent text-sm mt-3 inline-block">Entrar</Link>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
@@ -14,10 +31,20 @@ export function StatsPage() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 py-10 flex flex-col gap-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Estadísticas</h1>
-          <p className="text-ink-400 text-sm mt-1">Lo que has visto, en números.</p>
+          <p className="text-ink-400 text-sm mt-1">
+            {username && owner && !profile.data?.isOwner ? (
+              <>
+                De <Link href={`/u/${owner.username}`} className="text-accent">{owner.displayName || `@${owner.username}`}</Link>, en números.
+              </>
+            ) : (
+              "Lo que has visto, en números."
+            )}
+          </p>
         </div>
 
-        {isLoading || !s ? (
+        {username && profile.isError ? (
+          <p className="text-ink-400">Este perfil no existe o es privado.</p>
+        ) : isLoading || !s ? (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {Array.from({ length: 8 }, (_, i) => (
               <div key={i} className="h-24 rounded-2xl skeleton" />

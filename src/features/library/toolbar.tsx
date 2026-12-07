@@ -41,13 +41,13 @@ export function Toolbar({
   filters,
   onChange,
   genres,
-  isAdmin,
+  canEdit,
   reviewCount,
 }: {
   filters: LibraryFilters;
   onChange: (patch: Partial<LibraryFilters>) => void;
   genres: { genre: string; count: number }[];
-  isAdmin: boolean;
+  canEdit: boolean;
   reviewCount: number;
 }) {
   const [q, setQ] = useState(filters.q);
@@ -169,7 +169,7 @@ export function Toolbar({
           <Heart className={cn("size-4", filters.favorite && "fill-current")} />
         </Button>
 
-        {isAdmin && reviewCount > 0 && (
+        {canEdit && reviewCount > 0 && (
           <Button
             variant={filters.needsReview ? "primary" : "secondary"}
             onClick={() => onChange({ needsReview: !filters.needsReview })}

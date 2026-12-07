@@ -1,5 +1,5 @@
 /**
- * Builds data/seed.json from the raw lists in data/raw/.
+ * Builds data/legacy-seed.json from the raw lists in data/raw/.
  * Usage: npm run seed:build
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -32,5 +32,5 @@ const all = [...watched, ...pending].filter((e) => {
   return true;
 });
 
-writeFileSync(path.join(root, "data/seed.json"), JSON.stringify(all, null, 1));
+writeFileSync(path.join(root, "data/legacy-seed.json"), JSON.stringify(all, null, 1));
 console.log(`watched=${watched.length} pending=${pending.length} total=${all.length}`);

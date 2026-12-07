@@ -6,6 +6,8 @@ import type {
   LibraryStats,
   MatchCandidate,
   Paginated,
+  Profile,
+  SessionInfo,
   Title,
   TitleCard,
   TitleStatus,
@@ -39,6 +41,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export interface ListParams {
+  /** Public username; empty = your own list. */
+  user?: string;
   status?: TitleStatus;
   q?: string;
   genres?: string[];
@@ -65,6 +69,21 @@ function toQuery(p: ListParams): string {
 export interface TitleDetail {
   title: Title;
   franchise: TitleCard[];
+  isOwner: boolean;
+}
+
+export type ImportList = "watched" | "pending" | "watching";
+
+export interface ImportPreview {
+  lines: number;
+  sample: { raw: string; title: string; status: TitleStatus; notes: string | null }[];
+}
+
+export interface ImportSummary {
+  id: string;
+  label: string;
+  lineCount: number;
+  createdAt: string;
 }
 
 export interface BatchResult {
@@ -81,16 +100,19 @@ export interface VerifyReport {
   lines: number;
   counts: Record<VerifyState, number>;
   items: {
-    seedKey: string;
+    importKey: string;
     rawInput: string;
-    list: "watched" | "pending";
+    list: TitleStatus;
     state: VerifyState;
     titleId: string | null;
     titleDisplay: string | null;
   }[];
 }
 
+const userQs = (user?: string) => (user ? `?${new URLSearchParams({ user })}` : "");
+
 export const api = {
+  // library
   list: (p: ListParams) => request<Paginated<TitleCard>>(`/api/titles?${toQuery(p)}`),
   detail: (id: string) => request<TitleDetail>(`/api/titles/${id}`),
   update: (id: string, patch: UpdateTitleInput) =>
@@ -109,16 +131,39 @@ export const api = {
       method: "POST",
       body: JSON.stringify(ref),
     }),
-  stats: () => request<LibraryStats>(`/api/stats`),
-  session: () => request<{ isAdmin: boolean; authConfigured: boolean }>(`/api/auth/session`),
-  login: (password: string) => request<{ isAdmin: boolean }>(`/api/auth/login`, { method: "POST", body: JSON.stringify({ password }) }),
-  logout: () => request<{ isAdmin: boolean }>(`/api/auth/logout`, { method: "POST" }),
-  importSeed: () => request<{ inserted: number; total: number }>(`/api/import/seed`, { method: "POST" }),
+  stats: (user?: string) => request<LibraryStats>(`/api/stats${userQs(user)}`),
+
+  // accounts
+  session: () => request<SessionInfo>(`/api/auth/session`),
+  signIn: (email: string, password: string) =>
+    request<{ profile: Profile }>(`/api/auth/signin`, { method: "POST", body: JSON.stringify({ email, password }) }),
+  signUp: (email: string, password: string, username: string) =>
+    request<{ needsConfirmation: boolean }>(`/api/auth/signup`, {
+      method: "POST",
+      body: JSON.stringify({ email, password, username }),
+    }),
+  google: () => request<{ url: string }>(`/api/auth/google`, { method: "POST" }),
+  logout: () => request<{ ok: boolean }>(`/api/auth/logout`, { method: "POST" }),
+  updateMe: (patch: { username?: string; displayName?: string | null; isPublic?: boolean }) =>
+    request<Profile>(`/api/me`, { method: "PATCH", body: JSON.stringify(patch) }),
+  profile: (username: string) =>
+    request<{ profile: Profile; isOwner: boolean }>(`/api/profiles/${encodeURIComponent(username)}`),
+
+  // imports (always your own)
+  importPreview: (text: string, list: ImportList) =>
+    request<ImportPreview>(`/api/import`, { method: "POST", body: JSON.stringify({ text, list, dryRun: true }) }),
+  importCreate: (text: string, list: ImportList, label?: string) =>
+    request<{ lines: number; newEntries: number; alreadyImported: number }>(`/api/import`, {
+      method: "POST",
+      body: JSON.stringify({ text, list, label }),
+    }),
+  importHistory: () => request<ImportSummary[]>(`/api/import`),
   importRun: (batchSize: number) =>
     request<BatchResult>(`/api/import/run`, { method: "POST", body: JSON.stringify({ batchSize }) }),
   importVerify: () => request<VerifyReport>(`/api/import/verify`),
-  importRestore: (seedKeys: string[]) =>
-    request<{ restored: number }>(`/api/import/restore`, { method: "POST", body: JSON.stringify({ seedKeys }) }),
+  importRestore: (importKeys: string[]) =>
+    request<{ restored: number }>(`/api/import/restore`, { method: "POST", body: JSON.stringify({ importKeys }) }),
   importRequeue: (statuses: ("not_found" | "needs_review" | "matched")[]) =>
     request<{ requeued: number }>(`/api/import/requeue`, { method: "POST", body: JSON.stringify({ statuses }) }),
+  claimLegacy: () => request<{ entries: number; lines: number }>(`/api/import/legacy`, { method: "POST" }),
 };

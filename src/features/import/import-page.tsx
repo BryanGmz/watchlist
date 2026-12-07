@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, CircleHelp, Combine, Database, Pause, Play, RotateCcw } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, CircleAlert, CircleHelp, Combine, History, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Header } from "@/features/library/header";
 import { api, type BatchResult } from "@/lib/api-client";
+import { PasteImport } from "./paste-import";
 import { VerifyPanel } from "./verify-panel";
-import { errorMessage, useInvalidateLibrary, useSession, useStats } from "@/lib/queries";
+import { errorMessage, keys, useInvalidateLibrary, useSession, useStats } from "@/lib/queries";
 
 type LogItem = BatchResult["items"][number];
 
@@ -33,11 +34,20 @@ export function ImportPage() {
   const [error, setError] = useState<string | null>(null);
   const runningRef = useRef(false);
 
-  const seed = useMutation({
-    mutationFn: api.importSeed,
+  const qc = useQueryClient();
+  const history = useQuery({ queryKey: ["import-history"], queryFn: api.importHistory, enabled: Boolean(session?.profile) });
+  const refreshAll = () => {
+    refetch();
+    history.refetch();
+    qc.invalidateQueries({ queryKey: ["import-verify"] });
+  };
+
+  const claim = useMutation({
+    mutationFn: api.claimLegacy,
     onSuccess: (r) => {
-      toast.success(r.inserted ? `${r.inserted} títulos cargados` : "La lista inicial ya estaba cargada");
-      refetch();
+      toast.success(`${r.entries} títulos traídos a tu cuenta`);
+      qc.invalidateQueries({ queryKey: keys.session });
+      refreshAll();
       invalidate();
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -97,13 +107,13 @@ export function ImportPage() {
   }
 
   if (sessionLoading) return <Header />;
-  if (!session?.isAdmin) {
+  if (!session?.profile) {
     return (
       <>
         <Header />
         <main className="mx-auto max-w-xl px-6 py-24 text-center">
-          <p className="text-lg font-semibold">Necesitas entrar para importar</p>
-          <p className="text-ink-400 text-sm mt-1">Usa el botón «Entrar» de arriba.</p>
+          <p className="text-lg font-semibold">Entra para importar tu lista</p>
+          <Link href="/entrar" className="text-accent text-sm mt-3 inline-block">Entrar o crear cuenta</Link>
         </main>
       </>
     );
@@ -122,18 +132,42 @@ export function ImportPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Importar</h1>
           <p className="text-ink-400 text-sm mt-1">
-            Carga tus listas y completa portada, géneros, año y puntuación desde AniList y TMDB.
+            Pega tu lista y la completo con portada, géneros, año y puntuación desde AniList y TMDB.
           </p>
         </div>
 
-        <Step n={1} title="Cargar la lista inicial" done={total > 0}>
-          <p className="text-sm text-ink-300">
-            Inserta tus títulos vistos y pendientes tal como los escribiste. Se puede repetir sin duplicar.
-          </p>
-          <Button variant={total ? "secondary" : "primary"} onClick={() => seed.mutate()} disabled={seed.isPending} className="mt-3">
-            <Database className="size-4" />
-            {seed.isPending ? "Cargando…" : total ? "Volver a revisar la lista inicial" : "Cargar lista inicial"}
-          </Button>
+        {session.legacyAvailable && (
+          <section className="rounded-2xl border border-accent/40 bg-accent-soft p-5">
+            <div className="flex items-center gap-3">
+              <Sparkles className="size-5 text-accent" />
+              <h2 className="font-semibold">Trae tu biblioteca anterior</h2>
+            </div>
+            <p className="text-sm text-ink-200 mt-2">
+              Tu lista de antes de las cuentas (con portadas, estados, notas y calificaciones) puede pasar a esta cuenta. Solo se hace una vez.
+            </p>
+            <Button variant="primary" className="mt-3" disabled={claim.isPending} onClick={() => claim.mutate()}>
+              {claim.isPending ? "Trayendo…" : "Traer mi biblioteca"}
+            </Button>
+          </section>
+        )}
+
+        <Step n={1} title="Pega o sube tu lista" done={total > 0}>
+          <PasteImport onImported={refreshAll} />
+          {(history.data?.length ?? 0) > 0 && (
+            <div className="mt-4 text-xs text-ink-400">
+              <p className="flex items-center gap-1.5 mb-1.5">
+                <History className="size-3.5" /> Tus importaciones
+              </p>
+              <ul className="space-y-1">
+                {history.data?.slice(0, 5).map((h) => (
+                  <li key={h.id} className="flex justify-between gap-3">
+                    <span className="truncate text-ink-300">{h.label}</span>
+                    <span className="shrink-0 tabular-nums">{new Date(h.createdAt).toLocaleDateString("es")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Step>
 
         <Step n={2} title="Completar datos automáticamente" done={total > 0 && (m?.unprocessed ?? 0) === 0}>
@@ -184,7 +218,7 @@ export function ImportPage() {
           </Link>
         </Step>
 
-        {total > 0 && <VerifyPanel onRestored={() => refetch()} />}
+        {(history.data?.length ?? 0) > 0 && <VerifyPanel onRestored={refreshAll} />}
 
         {log.length > 0 && (
           <section className="rounded-2xl border border-ink-700/70 overflow-hidden">

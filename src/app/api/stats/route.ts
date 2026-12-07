@@ -1,8 +1,12 @@
 import { connection } from "next/server";
 import { getContainer } from "@/server/container";
-import { ok, route } from "../_lib/http";
+import { userQuerySchema } from "@/shared/schemas";
+import { currentUser, ok, parseQuery, route } from "../_lib/http";
 
-export const GET = route(async () => {
-  await connection(); // always fresh: never prerender stats at build time
-  return ok(await getContainer().imports.status());
+export const GET = route(async (req) => {
+  await connection();
+  const { user } = parseQuery(req, userQuerySchema);
+  const c = getContainer();
+  const view = await c.profiles.view(user, await currentUser());
+  return ok(await c.imports.status(view.ownerId));
 });

@@ -77,7 +77,7 @@ export function VerifyPanel({ onRestored }: { onRestored: () => void }) {
                   ]}
                 />
                 {items.length > 0 && (
-                  <Button size="sm" variant="primary" disabled={restore.isPending} onClick={() => restore.mutate(items.map((i) => i.seedKey))}>
+                  <Button size="sm" variant="primary" disabled={restore.isPending} onClick={() => restore.mutate(items.map((i) => i.importKey))}>
                     <Undo2 className="size-3.5" />
                     {filter === "missing" ? `Restaurar las ${items.length}` : `Separar las ${items.length}`}
                   </Button>
@@ -88,9 +88,9 @@ export function VerifyPanel({ onRestored }: { onRestored: () => void }) {
                   <li className="px-4 py-6 text-center text-ink-400">Nada por aquí.</li>
                 ) : (
                   items.map((i) => (
-                    <li key={i.seedKey} className="flex items-center gap-3 px-4 py-2">
+                    <li key={i.importKey} className="flex items-center gap-3 px-4 py-2">
                       <span className={cn("text-[10px] uppercase tracking-wider rounded px-1.5 py-0.5 shrink-0", i.list === "watched" ? "bg-good/15 text-good" : "bg-accent-soft text-accent")}>
-                        {i.list === "watched" ? "Vista" : "Pend."}
+                        {i.list === "watched" ? "Vista" : i.list === "watching" ? "Viendo" : "Pend."}
                       </span>
                       <span className="truncate flex-1">{i.rawInput}</span>
                       {i.state === "merged" && i.titleId && (
@@ -101,7 +101,7 @@ export function VerifyPanel({ onRestored }: { onRestored: () => void }) {
                       <button
                         className="text-xs text-accent hover:underline shrink-0 cursor-pointer disabled:opacity-50"
                         disabled={restore.isPending}
-                        onClick={() => restore.mutate([i.seedKey])}
+                        onClick={() => restore.mutate([i.importKey])}
                       >
                         {i.state === "missing" ? "Restaurar" : "Separar"}
                       </button>

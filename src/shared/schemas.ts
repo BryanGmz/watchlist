@@ -14,7 +14,15 @@ const boolParam = z
   .optional()
   .transform((v) => (v === undefined ? undefined : v === "true" || v === "1"));
 
+const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_]{3,30}$/, "El usuario debe tener 3–30 caracteres: letras minúsculas, números o _");
+
 export const listQuerySchema = z.object({
+  /** Whose list: a public username. Empty = the signed-in user. */
+  user: username.optional(),
   status: z.enum(TITLE_STATUSES).optional(),
   q: z.string().trim().max(120).optional(),
   genres: csv,
@@ -65,7 +73,33 @@ export const searchQuerySchema = z.object({
   scope: z.enum(["all", "anime", "other"]).default("all"),
 });
 
-export const loginSchema = z.object({ password: z.string().min(1).max(200) });
+export const signInSchema = z.object({
+  email: z.string().trim().email("Correo inválido"),
+  password: z.string().min(1, "Escribe tu contraseña").max(200),
+});
+
+export const signUpSchema = z.object({
+  email: z.string().trim().email("Correo inválido"),
+  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres").max(200),
+  username,
+});
+
+export const profileUpdateSchema = z
+  .object({
+    username,
+    displayName: z.string().trim().max(60).nullable(),
+    isPublic: z.boolean(),
+  })
+  .partial();
+
+export const userQuerySchema = z.object({ user: username.optional() });
+
+export const importCreateSchema = z.object({
+  text: z.string().min(1, "Pega al menos un título").max(500_000),
+  list: z.enum(["watched", "pending", "watching"]),
+  label: z.string().trim().max(80).optional(),
+  dryRun: z.boolean().optional(),
+});
 
 export const importRunSchema = z.object({
   batchSize: z.number().int().min(1).max(10).default(4),

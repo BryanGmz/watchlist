@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import { useSession, useStats, useTitles, useUpdateTitle } from "@/lib/queries";
+import { ApiError } from "@/lib/api-client";
+import { useProfile, useSession, useStats, useTitles, useUpdateTitle } from "@/lib/queries";
 import { MEDIA_FORMATS, MEDIA_KINDS, SORT_OPTIONS, TITLE_STATUSES, type TitleStatus } from "@/shared/domain";
 import { STATUS_LABELS } from "@/shared/labels";
 import { AddTitleDialog } from "./add-title-dialog";
 import { Header } from "./header";
 import { TitleCard, TitleCardSkeleton } from "./title-card";
 import { TitleSheet } from "./title-sheet";
+import { Landing } from "./landing";
 import { Toolbar, type LibraryFilters } from "./toolbar";
 
 const DEFAULTS: LibraryFilters = {
@@ -56,7 +58,7 @@ function writeUrl(f: LibraryFilters, open: string | null) {
   window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
 }
 
-export function LibraryPage() {
+export function LibraryPage({ username }: { username?: string }) {
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULTS);
   const [openId, setOpenId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -74,15 +76,20 @@ export function LibraryPage() {
     if (ready) writeUrl(filters, openId);
   }, [filters, openId, ready]);
 
-  const { data: session } = useSession();
-  const isAdmin = session?.isAdmin ?? false;
-  const { data: stats } = useStats();
+  const { data: session, isLoading: sessionLoading } = useSession();
+  const profileQuery = useProfile(username);
+  const signedIn = Boolean(session?.profile);
+  // Own list when there's no username, or when the username is mine.
+  const canEdit = username ? Boolean(profileQuery.data?.isOwner) : signedIn;
+  const listReady = username ? profileQuery.isSuccess : signedIn;
+  const { data: stats } = useStats(username, listReady);
   const update = useUpdateTitle();
 
   const onChange = useCallback((patch: Partial<LibraryFilters>) => setFilters((f) => ({ ...f, ...patch })), []);
 
   const params = useMemo(
     () => ({
+      user: username,
       status: filters.needsReview ? undefined : filters.status,
       q: filters.q || undefined,
       sort: filters.sort,
@@ -92,9 +99,9 @@ export function LibraryPage() {
       favorite: filters.favorite || undefined,
       needsReview: filters.needsReview || undefined,
     }),
-    [filters],
+    [filters, username],
   );
-  const query = useTitles(params);
+  const query = useTitles(params, listReady);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const total = query.data?.pages[0]?.total ?? 0;
 
@@ -112,23 +119,62 @@ export function LibraryPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const counts = stats?.byStatus;
+
+  // On first load, if the chosen tab is empty (e.g. a profile with no pending), jump to one with titles.
+  const autoTab = useRef(false);
+  useEffect(() => {
+    if (!ready || autoTab.current || !counts) return;
+    autoTab.current = true;
+    if (new URLSearchParams(window.location.search).has("status") || counts[filters.status] > 0) return;
+    const first = (["pending", "watching", "watched", "dropped"] as const).find((s) => counts[s] > 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (first) setFilters((f) => ({ ...f, status: first }));
+  }, [ready, counts, filters.status]);
   const reviewCount = (stats?.byMatch.needs_review ?? 0) + (stats?.byMatch.not_found ?? 0);
   const unprocessed = stats?.byMatch.unprocessed ?? 0;
   const tabs = TITLE_STATUSES.filter((s) => s !== "dropped" || (counts?.dropped ?? 0) > 0);
+  const owner = profileQuery.data?.profile;
+
+  if (!username && !sessionLoading && session && !signedIn) return <Landing />;
+  if (username && profileQuery.isError) {
+    const notFound = profileQuery.error instanceof ApiError && profileQuery.error.status === 404;
+    return (
+      <>
+        <Header />
+        <main className="mx-auto max-w-xl px-6 py-24 text-center">
+          <p className="text-lg font-semibold">{notFound ? "Este perfil no existe o es privado" : "No se pudo cargar el perfil"}</p>
+          <Link href="/" className="text-accent text-sm mt-3 inline-block">Ir al inicio</Link>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
-      <Header onAdd={() => setAddOpen(true)} />
+      <Header onAdd={canEdit ? () => setAddOpen(true) : undefined} />
       <main className="mx-auto max-w-[1600px] px-4 sm:px-6 pb-24">
         <section className="pt-8 pb-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
+              {username && owner && !canEdit && (
+                <p className="text-sm text-accent font-medium mb-1">
+                  Lista de {owner.displayName || `@${owner.username}`}
+                </p>
+              )}
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
                 {filters.needsReview ? "Por revisar" : STATUS_LABELS[filters.status]}
               </h1>
               <p className="text-ink-400 mt-1 text-sm">
                 {query.isLoading ? "Cargando…" : `${total.toLocaleString("es")} ${total === 1 ? "título" : "títulos"}`}
                 {stats?.total ? ` · ${stats.total.toLocaleString("es")} en total` : ""}
+                {username && !canEdit && (
+                  <>
+                    {" · "}
+                    <Link href={`/u/${username}/estadisticas`} className="text-accent hover:underline">
+                      Ver estadísticas
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
             {!filters.needsReview && (
@@ -141,7 +187,17 @@ export function LibraryPage() {
             )}
           </div>
 
-          {isAdmin && unprocessed > 0 && (
+          {canEdit && session?.legacyAvailable && (
+            <Link
+              href="/importar"
+              className="flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm hover:border-accent/60 transition"
+            >
+              <Sparkles className="size-4 text-accent shrink-0" />
+              <span>Tu biblioteca anterior está lista para pasar a esta cuenta. Tráela desde Importar →</span>
+            </Link>
+          )}
+
+          {canEdit && unprocessed > 0 && (
             <Link
               href="/importar"
               className="flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm hover:border-accent/60 transition"
@@ -153,17 +209,17 @@ export function LibraryPage() {
             </Link>
           )}
 
-          <Toolbar filters={filters} onChange={onChange} genres={stats?.genres ?? []} isAdmin={isAdmin} reviewCount={reviewCount} />
+          <Toolbar filters={filters} onChange={onChange} genres={stats?.genres ?? []} canEdit={canEdit} reviewCount={reviewCount} />
         </section>
 
-        {query.isLoading ? (
+        {!listReady || query.isLoading ? (
           <Grid>
             {Array.from({ length: 18 }, (_, i) => (
               <TitleCardSkeleton key={i} />
             ))}
           </Grid>
         ) : items.length === 0 ? (
-          <EmptyState isAdmin={isAdmin} filtered={Boolean(filters.q || filters.genres.length || filters.kind || filters.format || filters.favorite)} onAdd={() => setAddOpen(true)} hasAny={(stats?.total ?? 0) > 0} />
+          <EmptyState canEdit={canEdit} filtered={Boolean(filters.q || filters.genres.length || filters.kind || filters.format || filters.favorite)} onAdd={() => setAddOpen(true)} hasAny={(stats?.total ?? 0) > 0} />
         ) : (
           <Grid>
             {items.map((item, i) => (
@@ -171,7 +227,7 @@ export function LibraryPage() {
                 key={item.id}
                 item={item}
                 index={i}
-                isAdmin={isAdmin}
+                canEdit={canEdit}
                 onOpen={setOpenId}
                 onQuickWatched={(id) => update.mutate({ id, patch: { status: "watched" } })}
               />
@@ -186,8 +242,8 @@ export function LibraryPage() {
         )}
       </main>
 
-      <TitleSheet id={openId} isAdmin={isAdmin} onClose={() => setOpenId(null)} onOpen={setOpenId} />
-      {isAdmin && (
+      <TitleSheet id={openId} canEdit={canEdit} onClose={() => setOpenId(null)} onOpen={setOpenId} />
+      {canEdit && (
         <AddTitleDialog open={addOpen} onOpenChange={setAddOpen} defaultStatus={filters.status} onOpenTitle={(id) => setOpenId(id)} />
       )}
     </>
@@ -202,22 +258,24 @@ function Grid({ children }: { children: React.ReactNode }) {
   );
 }
 
-function EmptyState({ isAdmin, filtered, onAdd, hasAny }: { isAdmin: boolean; filtered: boolean; onAdd: () => void; hasAny: boolean }) {
+function EmptyState({ canEdit, filtered, onAdd, hasAny }: { canEdit: boolean; filtered: boolean; onAdd: () => void; hasAny: boolean }) {
   return (
     <div className="rounded-3xl border border-dashed border-ink-700 py-20 px-6 text-center">
       <p className="text-lg font-semibold">{filtered ? "Nada coincide con esos filtros" : "Aquí no hay nada todavía"}</p>
       <p className="text-ink-400 text-sm mt-1">
         {filtered
           ? "Prueba quitando algún filtro o buscando otro nombre."
-          : !hasAny && isAdmin
-            ? "Empieza cargando tu lista inicial desde Importar, o agrega un título."
-            : "Cuando agregues títulos aparecerán aquí."}
+          : !hasAny && canEdit
+            ? "Pega tu lista en Importar (un título por línea) o agrega títulos uno por uno."
+            : canEdit
+              ? "Cuando agregues títulos aparecerán aquí."
+              : "Todavía no hay títulos en esta sección."}
       </p>
-      {isAdmin && !filtered && (
+      {canEdit && !filtered && (
         <div className="mt-5 flex justify-center gap-2">
           {!hasAny && (
             <Link href="/importar">
-              <Button variant="secondary">Ir a Importar</Button>
+              <Button variant="secondary">Importar una lista</Button>
             </Link>
           )}
           <Button variant="primary" onClick={onAdd}>

@@ -1,4 +1,4 @@
-import type { FranchiseNode, TitleRepository } from "../repositories/title.repository";
+import type { FranchiseNode, MediaRepository } from "../repositories/ports";
 
 /** Groups related AniList entries (prequels, sequels, side stories...) with union–find. */
 export function computeFranchiseKeys(nodes: FranchiseNode[]): Map<string, string | null> {
@@ -38,11 +38,12 @@ export function computeFranchiseKeys(nodes: FranchiseNode[]): Map<string, string
   return out;
 }
 
+/** Franchises live on the shared catalog, so they are computed once for everybody. */
 export class FranchiseService {
-  constructor(private readonly repo: TitleRepository) {}
+  constructor(private readonly repo: MediaRepository) {}
 
   async recompute(): Promise<{ groups: number; changed: number }> {
-    const nodes = await this.repo.anilistFranchiseNodes();
+    const nodes = await this.repo.franchiseNodes();
     const keys = computeFranchiseKeys(nodes);
     const updates = nodes
       .filter((n) => (keys.get(n.id) ?? null) !== n.franchiseKey)

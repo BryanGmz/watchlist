@@ -2,13 +2,13 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
-import { SESSION_COOKIE } from "@/server/auth/auth.service";
+import type { AuthUser } from "@/server/auth/gateway";
 import { getContainer } from "@/server/container";
 import { AppError, UnauthorizedError, ValidationError } from "@/server/lib/errors";
 
 /**
- * Thin controller helpers: parsing, auth guard and error → HTTP mapping.
- * Business logic lives in src/server/services.
+ * Thin controller helpers: parsing, auth and error → HTTP mapping.
+ * Business rules (ownership, visibility) live in src/server/services.
  */
 type Handler<C> = (req: NextRequest, ctx: C) => Promise<Response>;
 
@@ -28,12 +28,16 @@ export function route<C = unknown>(fn: Handler<C>): Handler<C> {
   };
 }
 
-export async function isAdmin(req: NextRequest): Promise<boolean> {
-  return getContainer().auth.isAdmin(req.cookies.get(SESSION_COOKIE)?.value);
+export async function currentUser(): Promise<AuthUser | null> {
+  return (await getContainer().auth()).currentUser();
 }
 
-export async function requireAdmin(req: NextRequest): Promise<void> {
-  if (!(await isAdmin(req))) throw new UnauthorizedError();
+export async function requireUser(): Promise<AuthUser> {
+  const user = await currentUser();
+  if (!user) throw new UnauthorizedError("Inicia sesión para continuar");
+  // Make sure a profile exists (first request after sign-up / Google).
+  await getContainer().profiles.ensure(user);
+  return user;
 }
 
 export function parseQuery<T extends ZodType>(req: NextRequest, schema: T): z.infer<T> {
@@ -48,8 +52,18 @@ export async function parseBody<T extends ZodType>(req: NextRequest, schema: T):
     throw new ValidationError("El cuerpo debe ser JSON");
   });
   const parsed = schema.safeParse(json);
-  if (!parsed.success) throw new ValidationError("Datos inválidos", z.treeifyError(parsed.error));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    throw new ValidationError(first?.message ?? "Datos inválidos", z.treeifyError(parsed.error));
+  }
   return parsed.data;
+}
+
+/** Absolute URL of this deployment (for auth redirects). */
+export function originOf(req: NextRequest) {
+  const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
+  return `${proto}://${host}`;
 }
 
 export const ok = (data: unknown, init?: ResponseInit) => Response.json(data, init);

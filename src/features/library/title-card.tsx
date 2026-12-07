@@ -10,12 +10,12 @@ import { FORMAT_LABELS } from "@/shared/labels";
 interface Props {
   item: Card;
   index: number;
-  isAdmin: boolean;
+  canEdit: boolean;
   onOpen: (id: string) => void;
   onQuickWatched?: (id: string) => void;
 }
 
-export function TitleCard({ item, index, isAdmin, onOpen, onQuickWatched }: Props) {
+export function TitleCard({ item, index, canEdit, onOpen, onQuickWatched }: Props) {
   const review = item.matchStatus === "needs_review" || item.matchStatus === "not_found" || item.matchStatus === "unprocessed";
   const meta = [item.year, item.episodes && item.format !== "MOVIE" ? `${item.episodes} eps` : null, ...item.genres.slice(0, 2)]
     .filter(Boolean)
@@ -53,7 +53,7 @@ export function TitleCard({ item, index, isAdmin, onOpen, onQuickWatched }: Prop
               </span>
             )}
             {item.favorite && <Heart className="size-4 fill-accent text-accent drop-shadow" />}
-            {isAdmin && review && (
+            {canEdit && review && (
               <span title="Revisar coincidencia" className="rounded-md bg-mid/90 p-1 text-ink-950">
                 <AlertTriangle className="size-3" />
               </span>
@@ -75,7 +75,7 @@ export function TitleCard({ item, index, isAdmin, onOpen, onQuickWatched }: Prop
           )}
         </div>
 
-        {isAdmin && onQuickWatched && item.status !== "watched" && (
+        {canEdit && onQuickWatched && item.status !== "watched" && (
           <button
             onClick={() => onQuickWatched(item.id)}
             title="Marcar como vista"

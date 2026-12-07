@@ -27,12 +27,12 @@ const MATCH_LABEL: Record<Title["matchStatus"], string> = {
 
 export function TitleSheet({
   id,
-  isAdmin,
+  canEdit,
   onClose,
   onOpen,
 }: {
   id: string | null;
-  isAdmin: boolean;
+  canEdit: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -118,7 +118,7 @@ export function TitleSheet({
               {/* User controls */}
               <section className="mt-6 space-y-4 rounded-2xl border border-ink-700/70 bg-ink-850/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  {isAdmin ? (
+                  {canEdit ? (
                     <Segmented
                       size="sm"
                       value={t.status}
@@ -131,7 +131,7 @@ export function TitleSheet({
                   <Button
                     variant={t.favorite ? "primary" : "secondary"}
                     size="sm"
-                    disabled={!isAdmin}
+                    disabled={!canEdit}
                     onClick={() => patch({ favorite: !t.favorite })}
                   >
                     <Heart className={cn("size-3.5", t.favorite && "fill-current")} />
@@ -143,14 +143,14 @@ export function TitleSheet({
                   <div className="flex items-center gap-3">
                     <span className="text-sm text-ink-300">Voy en el episodio</span>
                     <div className="flex items-center gap-1">
-                      <Button size="icon" variant="ghost" disabled={!isAdmin || !t.progress} onClick={() => patch({ progress: Math.max(0, (t.progress ?? 0) - 1) })} aria-label="Restar episodio">
+                      <Button size="icon" variant="ghost" disabled={!canEdit || !t.progress} onClick={() => patch({ progress: Math.max(0, (t.progress ?? 0) - 1) })} aria-label="Restar episodio">
                         <Minus className="size-4" />
                       </Button>
                       <span className="w-14 text-center font-mono tabular-nums">
                         {t.progress ?? 0}
                         {t.episodes ? <span className="text-ink-400">/{t.episodes}</span> : null}
                       </span>
-                      <Button size="icon" variant="ghost" disabled={!isAdmin} onClick={() => patch({ progress: (t.progress ?? 0) + 1 })} aria-label="Sumar episodio">
+                      <Button size="icon" variant="ghost" disabled={!canEdit} onClick={() => patch({ progress: (t.progress ?? 0) + 1 })} aria-label="Sumar episodio">
                         <Plus className="size-4" />
                       </Button>
                     </div>
@@ -159,12 +159,12 @@ export function TitleSheet({
 
                 <div>
                   <p className="text-xs uppercase tracking-wider text-ink-400 mb-1.5">Mi calificación</p>
-                  <RatingInput value={t.personalRating} disabled={!isAdmin} onChange={(v) => patch({ personalRating: v })} />
+                  <RatingInput value={t.personalRating} disabled={!canEdit} onChange={(v) => patch({ personalRating: v })} />
                 </div>
 
                 <div>
                   <p className="text-xs uppercase tracking-wider text-ink-400 mb-1.5">Notas</p>
-                  {isAdmin ? (
+                  {canEdit ? (
                     <NotesField key={`${t.id}:${t.notes ?? ""}`} initial={t.notes ?? ""} onSave={(notes) => patch({ notes })} />
                   ) : (
                     <p className="text-sm text-ink-200 whitespace-pre-wrap">{t.notes || "—"}</p>
@@ -224,7 +224,7 @@ export function TitleSheet({
                     Tu línea original: <span className="text-ink-300">{t.rawInput}</span>
                   </p>
                 )}
-                {isAdmin && (
+                {canEdit && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Button size="sm" variant={t.matchStatus === "needs_review" || t.matchStatus === "not_found" ? "primary" : "secondary"} onClick={() => setMatchOpen(true)}>
                       <Wand2 className="size-3.5" />
@@ -246,7 +246,7 @@ export function TitleSheet({
           </>
         )}
       </div>
-      {t && isAdmin && (
+      {t && canEdit && (
         <MatchDialog
           open={matchOpen}
           onOpenChange={setMatchOpen}

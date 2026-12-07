@@ -11,7 +11,7 @@ export const keys = {
   titles: ["titles"] as const,
   list: (p: ListParams) => ["titles", "list", p] as const,
   detail: (id: string) => ["titles", "detail", id] as const,
-  stats: ["stats"] as const,
+  stats: (user?: string) => ["stats", user ?? "me"] as const,
   session: ["session"] as const,
 };
 
@@ -19,12 +19,22 @@ export function useSession() {
   return useQuery({ queryKey: keys.session, queryFn: api.session, staleTime: 5 * 60_000 });
 }
 
-export function useStats() {
-  return useQuery({ queryKey: keys.stats, queryFn: api.stats });
+export function useStats(user?: string, enabled = true) {
+  return useQuery({ queryKey: keys.stats(user), queryFn: () => api.stats(user), enabled });
 }
 
-export function useTitles(params: ListParams) {
+export function useProfile(username?: string) {
+  return useQuery({
+    queryKey: ["profile", username],
+    queryFn: () => api.profile(username as string),
+    enabled: Boolean(username),
+    retry: false,
+  });
+}
+
+export function useTitles(params: ListParams, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: keys.list(params),
     queryFn: ({ pageParam }) => api.list({ ...params, page: pageParam, limit: 48 }),
     initialPageParam: 1,
@@ -45,7 +55,7 @@ export function useInvalidateLibrary() {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: keys.titles });
-    qc.invalidateQueries({ queryKey: keys.stats });
+    qc.invalidateQueries({ queryKey: ["stats"] });
   };
 }
 

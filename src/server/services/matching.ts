@@ -3,7 +3,7 @@
  */
 import type { MatchCandidate, MatchStatus, MediaFormat, MediaMetadata, Title } from "../../shared/domain";
 import { bestSimilarity, matchNormalize, missingTokens, titleSimilarity } from "../lib/text";
-import type { TitlePatch } from "../repositories/title.repository";
+import type { EntryPatch } from "../repositories/ports";
 
 export const MATCH_THRESHOLD = 0.85;
 export const REVIEW_THRESHOLD = 0.55;
@@ -128,43 +128,8 @@ export function displayTitles(m: MediaMetadata): { display: string; secondary: s
   return pick(english, m.titleNative);
 }
 
-/** Converts provider metadata into a repository patch for an existing title. */
-export function metadataPatch(m: MediaMetadata, current?: Pick<Title, "legacyRating" | "score" | "scoreSource">): TitlePatch {
-  const { display, secondary } = displayTitles(m);
-  const legacyScore = current?.legacyRating ? Math.round(current.legacyRating * 20) : null;
-  const score = m.score ?? legacyScore;
-  return {
-    kind: m.kind,
-    format: m.format,
-    titleDisplay: display,
-    titleSecondary: secondary,
-    titleRomaji: m.titleRomaji,
-    titleEnglish: m.titleEnglish,
-    titleNative: m.titleNative,
-    titleSpanish: m.titleSpanish,
-    synopsis: m.synopsis,
-    genres: m.genres,
-    year: m.year,
-    season: m.season,
-    episodes: m.episodes,
-    duration: m.duration,
-    studios: m.studios,
-    score,
-    scoreSource: m.score !== null ? m.source : legacyScore !== null ? "legacy" : null,
-    popularity: m.popularity,
-    coverUrl: m.coverUrl,
-    coverColor: m.coverColor,
-    bannerUrl: m.bannerUrl,
-    source: m.source,
-    externalId: m.externalId,
-    tmdbMediaType: m.tmdbMediaType ?? null,
-    siteUrl: m.siteUrl,
-    relatedExternalIds: m.relatedExternalIds,
-  };
-}
-
 /** Merge rule when two library entries are the same title. */
-export function mergeUserFields(target: Title, other: Title): TitlePatch {
+export function mergeUserFields(target: Title, other: Title): EntryPatch {
   const priority = { watched: 3, watching: 2, dropped: 1, pending: 0 } as const;
   const status = priority[other.status] > priority[target.status] ? other.status : target.status;
   const notes = [target.notes, other.notes].filter(Boolean);
@@ -179,7 +144,7 @@ export function mergeUserFields(target: Title, other: Title): TitlePatch {
     finishedAt: target.finishedAt ?? other.finishedAt,
     mergedInputs: [
       ...(target.mergedInputs ?? []),
-      { rawInput: other.rawInput, seedKey: other.seedKey, status: other.status },
+      { rawInput: other.rawInput, importKey: other.importKey, status: other.status },
       ...(other.mergedInputs ?? []),
     ],
   };

@@ -75,12 +75,32 @@ export interface MediaMetadata {
 /** A line of the original lists that was folded into another entry. */
 export interface MergedInput {
   rawInput: string | null;
-  seedKey: string | null;
+  importKey: string | null;
   status: TitleStatus;
 }
 
+export interface Profile {
+  id: string;
+  username: string;
+  displayName: string | null;
+  isPublic: boolean;
+}
+
+export interface SessionInfo {
+  user: { id: string; email: string | null } | null;
+  profile: Profile | null;
+  /** The owner's pre-multiuser library can be claimed into this account. */
+  legacyAvailable: boolean;
+  googleEnabled: boolean;
+}
+
+/** A library item: one user's entry joined with the shared catalog media. */
 export interface Title {
   id: string;
+  userId: string;
+  mediaId: string | null;
+  /** The user's own text for the title (used until identified). */
+  label: string;
   status: TitleStatus;
   kind: MediaKind;
   format: MediaFormat | null;
@@ -116,7 +136,7 @@ export interface Title {
   formatHint: MediaFormat | null;
   yearHint: number | null;
   rawInput: string | null;
-  seedKey: string | null;
+  importKey: string | null;
   mergedInputs: MergedInput[];
   legacyRating: number | null;
   legacyVotes: number | null;
