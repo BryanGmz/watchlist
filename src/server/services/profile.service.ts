@@ -44,7 +44,7 @@ export class ProfileService {
       const username = attempt === 0 ? base : `${base.slice(0, 24)}${Math.floor(Math.random() * 9000 + 1000)}`;
       if (await this.profiles.getByUsername(username)) continue;
       try {
-        return await this.profiles.create({ id: user.id, username, displayName: null, isPublic: true });
+        return await this.profiles.create({ id: user.id, username, displayName: user.name ?? null, isPublic: true });
       } catch (e) {
         if (!(e instanceof ConflictError)) throw e;
       }

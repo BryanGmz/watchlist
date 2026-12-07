@@ -77,4 +77,8 @@ export class MemoryAuthGateway implements AuthGateway {
   }
 
   async exchangeCode() {}
+
+  async providerEnabled() {
+    return false;
+  }
 }

@@ -11,7 +11,7 @@ const schema = z.object({
   TMDB_API_KEY: z.string().min(10).optional(),
   /** Email allowed to bring the pre-multiuser library into their account. */
   LEGACY_OWNER_EMAIL: z.string().email().optional(),
-  /** "true" to show "Continuar con Google" (enable the provider in Supabase first). */
+  /** Google button is auto-detected from Supabase; "false" forces it off. */
   AUTH_GOOGLE: z.enum(["true", "false"]).optional(),
   /** Only for DATA_DRIVER=memory (local sessions). */
   SESSION_SECRET: z.string().min(16).optional(),

@@ -50,7 +50,8 @@ export interface Container {
   franchises: FranchiseService;
   profiles: ProfileService;
   legacy: LegacyService;
-  googleEnabled: boolean;
+  /** Google button visible? Auto-detected from Supabase; AUTH_GOOGLE=false hides it. */
+  googleEnabled(): Promise<boolean>;
   auth(): Promise<AuthGateway>;
 }
 
@@ -138,7 +139,10 @@ export function getContainer(): Container {
     franchises,
     profiles,
     legacy,
-    googleEnabled: e.AUTH_GOOGLE === "true",
+    googleEnabled: async () => {
+      if (e.AUTH_GOOGLE === "false") return false;
+      return (await repos.auth()).providerEnabled("google");
+    },
     auth: repos.auth,
   };
   return container;

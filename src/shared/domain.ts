@@ -87,7 +87,7 @@ export interface Profile {
 }
 
 export interface SessionInfo {
-  user: { id: string; email: string | null } | null;
+  user: { id: string; email: string | null; name?: string | null; avatarUrl?: string | null } | null;
   profile: Profile | null;
   /** The owner's pre-multiuser library can be claimed into this account. */
   legacyAvailable: boolean;

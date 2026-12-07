@@ -88,8 +88,19 @@ export function AuthPage({ initialMode = "signin", error }: { initialMode?: Mode
       </p>
       {error && <p className="mt-3 text-sm text-low">No se pudo completar el inicio de sesión. Intenta de nuevo.</p>}
 
+      {session?.googleEnabled && (
+        <>
+          <Button variant="secondary" className="mt-5 w-full justify-center h-11" disabled={google.isPending} onClick={() => google.mutate()}>
+            <GoogleIcon /> {google.isPending ? "Abriendo Google…" : "Continuar con Google"}
+          </Button>
+          <div className="mt-4 flex items-center gap-3 text-xs text-ink-500">
+            <span className="h-px flex-1 bg-ink-700" /> o con tu correo <span className="h-px flex-1 bg-ink-700" />
+          </div>
+        </>
+      )}
+
       <Segmented
-        className="mt-5 w-full [&>button]:flex-1 [&>button]:justify-center"
+        className="mt-4 w-full [&>button]:flex-1 [&>button]:justify-center"
         value={mode}
         onChange={setMode}
         options={[
@@ -156,16 +167,6 @@ export function AuthPage({ initialMode = "signin", error }: { initialMode?: Mode
         </Button>
       </form>
 
-      {session?.googleEnabled && (
-        <>
-          <div className="my-4 flex items-center gap-3 text-xs text-ink-500">
-            <span className="h-px flex-1 bg-ink-700" /> o <span className="h-px flex-1 bg-ink-700" />
-          </div>
-          <Button variant="secondary" className="w-full justify-center" disabled={google.isPending} onClick={() => google.mutate()}>
-            <GoogleIcon /> Continuar con Google
-          </Button>
-        </>
-      )}
       <p className="text-center text-xs text-ink-500 mt-6">
         <Link href="/" className="hover:text-ink-300">← Volver al inicio</Link>
       </p>
@@ -199,7 +200,10 @@ function Field({ icon: Icon, children }: { icon: typeof Mail; children: React.Re
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-      <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.8-5.4 3.8-3.3 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.7 2.3 2.4 6.6 2.4 12s4.3 9.7 9.6 9.7c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z" />
+      <path fill="#4285F4" d="M21.6 12.23c0-.68-.06-1.36-.18-2.02H12v3.83h5.39a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.9-1.75 2.98-4.32 2.98-7.33z" />
+      <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.23-2.5c-.9.6-2.04.95-3.39.95-2.6 0-4.81-1.76-5.6-4.12H3.07v2.58A10 10 0 0 0 12 22z" />
+      <path fill="#FBBC05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.52H3.07a10 10 0 0 0 0 8.96L6.4 13.9z" />
+      <path fill="#EA4335" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.86-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.52L6.4 10.1C7.19 7.74 9.4 5.98 12 5.98z" />
     </svg>
   );
 }

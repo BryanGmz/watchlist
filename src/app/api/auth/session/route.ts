@@ -12,7 +12,7 @@ export const GET = route(async () => {
     user,
     profile,
     legacyAvailable: await c.legacy.available(user),
-    googleEnabled: c.googleEnabled,
+    googleEnabled: await c.googleEnabled(),
   };
   return ok(info);
 });

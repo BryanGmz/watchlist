@@ -70,10 +70,15 @@ export function Header({ onAdd }: { onAdd?: () => void }) {
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
-                  className="grid place-items-center size-9 rounded-full bg-ink-700 text-sm font-bold uppercase text-ink-100 ring-1 ring-ink-600 hover:ring-accent cursor-pointer"
+                  className="grid place-items-center size-9 overflow-hidden rounded-full bg-ink-700 text-sm font-bold uppercase text-ink-100 ring-1 ring-ink-600 hover:ring-accent cursor-pointer"
                   aria-label="Tu cuenta"
                 >
-                  {(profile.displayName || profile.username).slice(0, 1)}
+                  {session?.user?.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={session.user.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-9 rounded-full object-cover" />
+                  ) : (
+                    (profile.displayName || profile.username).slice(0, 1)
+                  )}
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>

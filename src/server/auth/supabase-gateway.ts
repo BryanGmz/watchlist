@@ -17,8 +17,14 @@ function translate(message: string): AppError {
   return new AppError(message, 400, "auth_error");
 }
 
+let providersCache: { at: number; external: Record<string, boolean> } | null = null;
+
 export class SupabaseAuthGateway implements AuthGateway {
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly url: string,
+    private readonly publishableKey: string,
+  ) {}
 
   static async forRequest(url: string, publishableKey: string) {
     const store = await cookies();
@@ -34,7 +40,7 @@ export class SupabaseAuthGateway implements AuthGateway {
         },
       },
     });
-    return new SupabaseAuthGateway(client);
+    return new SupabaseAuthGateway(client, url, publishableKey);
   }
 
   async signUp(email: string, password: string, redirectTo: string) {
@@ -60,7 +66,13 @@ export class SupabaseAuthGateway implements AuthGateway {
   async currentUser(): Promise<AuthUser | null> {
     const { data, error } = await this.client.auth.getClaims();
     if (error || !data?.claims?.sub) return null;
-    return { id: String(data.claims.sub), email: (data.claims.email as string) ?? null };
+    const meta = (data.claims.user_metadata ?? {}) as Record<string, unknown>;
+    return {
+      id: String(data.claims.sub),
+      email: (data.claims.email as string) ?? null,
+      name: ((meta.full_name ?? meta.name) as string) ?? null,
+      avatarUrl: ((meta.avatar_url ?? meta.picture) as string) ?? null,
+    };
   }
 
   async oauthUrl(provider: "google", redirectTo: string) {
@@ -70,6 +82,20 @@ export class SupabaseAuthGateway implements AuthGateway {
     });
     if (error || !data.url) throw translate(error?.message ?? "No se pudo iniciar con Google");
     return data.url;
+  }
+
+  /** Reads the project's public auth settings (cached 5 min). */
+  async providerEnabled(provider: "google") {
+    if (!providersCache || Date.now() - providersCache.at > 5 * 60_000) {
+      try {
+        const res = await fetch(`${this.url}/auth/v1/settings`, { headers: { apikey: this.publishableKey }, cache: "no-store" });
+        const json = (await res.json()) as { external?: Record<string, boolean> };
+        providersCache = { at: Date.now(), external: json.external ?? {} };
+      } catch {
+        return false;
+      }
+    }
+    return Boolean(providersCache.external[provider]);
   }
 
   async exchangeCode(code: string) {

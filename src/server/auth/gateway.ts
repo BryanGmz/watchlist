@@ -2,6 +2,9 @@
 export interface AuthUser {
   id: string;
   email: string | null;
+  /** From the identity provider (e.g. Google), when available. */
+  name?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface AuthGateway {
@@ -11,4 +14,6 @@ export interface AuthGateway {
   currentUser(): Promise<AuthUser | null>;
   oauthUrl(provider: "google", redirectTo: string): Promise<string>;
   exchangeCode(code: string): Promise<void>;
+  /** Is this social provider switched on in the auth backend? */
+  providerEnabled(provider: "google"): Promise<boolean>;
 }

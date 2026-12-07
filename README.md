@@ -48,7 +48,9 @@ Reglas:
 1. **Supabase → SQL Editor**: ejecuta en orden `supabase/migrations/0001_init.sql`, `0002_merged_inputs.sql` y `0003_multiuser.sql`.
 2. **Supabase → Authentication → URL Configuration**: *Site URL* = tu dominio de Vercel; en *Redirect URLs* agrega `https://TU-DOMINIO/auth/callback`.
    - Si no quieres confirmar correos: *Authentication → Sign In / Providers → Email* → desactiva *Confirm email*.
-   - Google (opcional): actívalo en *Providers → Google* y pon `AUTH_GOOGLE=true` en Vercel.
+   - Google (opcional): crea un cliente OAuth «Aplicación web» en Google Cloud con
+     *Authorized JavaScript origins* = tu dominio y *Authorized redirect URIs* = `https://<ref>.supabase.co/auth/v1/callback`
+     (Supabase la muestra en *Providers → Google*). Pega ahí el Client ID y Secret y actívalo: el botón aparece solo.
 3. **Vercel → Environment Variables** (ver `.env.example`): la integración de Supabase ya crea `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Agrega `TMDB_API_KEY` y, si tienes una biblioteca anterior, `LEGACY_OWNER_EMAIL`. Redeploy.
 4. Crea tu cuenta en `/entrar`, ve a **Importar** y pega tu lista (o trae tu biblioteca anterior).
 
