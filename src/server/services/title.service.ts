@@ -12,7 +12,7 @@ import type { CreateTitleInput, SourceRef, UpdateTitleInput } from "../../shared
 import { ConflictError, NotFoundError } from "../lib/errors";
 import type { TitlePatch, TitleRepository } from "../repositories/title.repository";
 import type { FranchiseService } from "./franchise.service";
-import { mergeUserFields, metadataPatch, type MatchContext } from "./matching";
+import { canAutoMerge, mergeUserFields, metadataPatch, type MatchContext } from "./matching";
 import type { MetadataService, Resolution } from "./metadata.service";
 
 export interface ApplyResult {
@@ -147,16 +147,19 @@ export class TitleService {
   ): Promise<ApplyResult> {
     const duplicate = await this.repo.findByExternal(meta.source, meta.externalId);
     if (duplicate && duplicate.id !== title.id) {
-      if (matchStatus === "matched" || matchStatus === "manual") {
+      const sure = matchStatus === "matched" || matchStatus === "manual";
+      if (sure && canAutoMerge(duplicate, title, confidence, matchStatus === "manual")) {
         const merged = await this.repo.update(duplicate.id, mergeUserFields(duplicate, title));
         await this.repo.delete(title.id);
         return { title: merged, mergedInto: duplicate.id };
       }
-      // Unsure match pointing to something already in the library: leave for review.
+      // Possibly the same title, possibly a wrong match: let the owner decide.
+      const note = `Posible duplicado de «${duplicate.titleDisplay}»`;
       const updated = await this.repo.update(title.id, {
         matchStatus: "needs_review",
         matchConfidence: confidence,
         matchCandidates: candidates,
+        notes: title.notes?.includes(note) ? title.notes : [title.notes, note].filter(Boolean).join(" · "),
       });
       return { title: updated, mergedInto: null };
     }

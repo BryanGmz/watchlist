@@ -17,6 +17,24 @@ export interface BatchItemResult {
   confidence: number | null;
 }
 
+export type VerifyState = "ok" | "review" | "not_found" | "unprocessed" | "merged" | "missing";
+
+export interface VerifyItem {
+  seedKey: string;
+  rawInput: string;
+  list: "watched" | "pending";
+  state: VerifyState;
+  titleId: string | null;
+  titleDisplay: string | null;
+}
+
+export interface VerifyReport {
+  lines: number;
+  counts: Record<VerifyState, number>;
+  /** Only the lines that need attention (merged or missing). */
+  items: VerifyItem[];
+}
+
 export interface BatchResult {
   processed: number;
   remaining: number;
@@ -69,6 +87,73 @@ export class ImportService {
 
   requeue(statuses: MatchStatus[]): Promise<number> {
     return this.repo.requeue(statuses);
+  }
+
+  /** Compares every line of the original lists with what is in the library. */
+  async verify(): Promise<VerifyReport> {
+    const [entries, refs] = await Promise.all([this.loadSeed(), this.repo.seedRefs()]);
+    const own = new Map<string, (typeof refs)[number]>();
+    const merged = new Map<string, (typeof refs)[number]>();
+    for (const r of refs) {
+      if (r.seedKey) own.set(r.seedKey, r);
+      for (const k of r.mergedSeedKeys) merged.set(k, r);
+    }
+    const counts: Record<VerifyState, number> = { ok: 0, review: 0, not_found: 0, unprocessed: 0, merged: 0, missing: 0 };
+    const items: VerifyItem[] = [];
+    for (const e of entries) {
+      const list = e.status === "watched" ? "watched" : "pending";
+      const row = own.get(e.seedKey);
+      let state: VerifyState;
+      let target = row ?? null;
+      if (row) {
+        state =
+          row.matchStatus === "needs_review"
+            ? "review"
+            : row.matchStatus === "not_found"
+              ? "not_found"
+              : row.matchStatus === "unprocessed"
+                ? "unprocessed"
+                : "ok";
+      } else if (merged.has(e.seedKey)) {
+        state = "merged";
+        target = merged.get(e.seedKey) ?? null;
+      } else {
+        state = "missing";
+      }
+      counts[state]++;
+      if (state === "merged" || state === "missing") {
+        items.push({
+          seedKey: e.seedKey,
+          rawInput: e.rawInput,
+          list,
+          state,
+          titleId: target?.id ?? null,
+          titleDisplay: target?.titleDisplay ?? null,
+        });
+      }
+    }
+    return { lines: entries.length, counts, items };
+  }
+
+  /**
+   * Puts original lines back as their own entries (missing ones, or ones that
+   * were merged into another title). They are processed again by runBatch.
+   */
+  async restore(seedKeys: string[]): Promise<{ restored: number }> {
+    const wanted = new Set(seedKeys);
+    const entries = (await this.loadSeed()).filter((e) => wanted.has(e.seedKey));
+    if (!entries.length) return { restored: 0 };
+    const refs = await this.repo.seedRefs();
+    for (const r of refs) {
+      if (!r.mergedSeedKeys.some((k) => wanted.has(k))) continue;
+      const host = await this.repo.getById(r.id);
+      if (!host) continue;
+      await this.repo.update(r.id, {
+        mergedInputs: host.mergedInputs.filter((m) => !m.seedKey || !wanted.has(m.seedKey)),
+      });
+    }
+    const restored = await this.repo.insertSeed(entries.map(seedToInsert));
+    return { restored };
   }
 
   async runBatch(batchSize: number): Promise<BatchResult> {

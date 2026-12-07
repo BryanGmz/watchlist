@@ -10,6 +10,15 @@ import type {
 export type TitleInsert = Partial<Omit<Title, "id" | "createdAt" | "updatedAt">> & { titleDisplay: string };
 export type TitlePatch = Partial<Omit<Title, "id" | "createdAt" | "updatedAt">>;
 
+export interface SeedRef {
+  id: string;
+  seedKey: string | null;
+  mergedSeedKeys: string[];
+  titleDisplay: string;
+  status: Title["status"];
+  matchStatus: Title["matchStatus"];
+}
+
 export interface FranchiseNode {
   id: string;
   externalId: string;
@@ -34,4 +43,6 @@ export interface TitleRepository {
   anilistFranchiseNodes(): Promise<FranchiseNode[]>;
   setFranchiseKeys(updates: { id: string; franchiseKey: string | null }[]): Promise<void>;
   stats(): Promise<LibraryStats>;
+  /** Lightweight index of every row's original-list keys (for verification). */
+  seedRefs(): Promise<SeedRef[]>;
 }

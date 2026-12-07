@@ -31,7 +31,8 @@ export function basicNormalize(input: string): string {
     .replace(/[×✕]/g, "x")
     .replace(/&/g, " and ")
     .replace(/½/g, " 1/2 ")
-    .replace(/[^a-z0-9぀-ヿ一-鿿가-힯/ ]+/g, " ")
+    // Keep Greek letters and math symbols: "Ω", "∽", "∬" often mark a season.
+    .replace(/[^a-z0-9぀-ヿ一-鿿가-힯Ͱ-Ͽ∀-⋿/ ]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -88,8 +89,9 @@ export function diceCoefficient(a: string, b: string): number {
   return (2 * inter) / (sizeA + sizeB);
 }
 
+/** Season markers: numbers plus symbols like Ω or ∽. */
 function numbers(s: string): string {
-  return (s.match(/\d+/g) ?? []).sort().join(",");
+  return (s.match(/\d+|[\u0370-\u03ff\u2200-\u22ff]/g) ?? []).sort().join(",");
 }
 
 /**
@@ -116,4 +118,27 @@ export function bestSimilarity(query: string, names: (string | null | undefined)
     if (s > best) best = s;
   }
   return best;
+}
+
+const STOP = new Set(["no", "wa", "ga", "to", "ni", "de", "o", "wo", "na", "of", "and", "in", "x"]);
+
+function tokens(s: string): string[] {
+  return matchNormalize(s)
+    .split(" ")
+    .filter((t) => t && !STOP.has(t) && (t.length >= 3 || /[^a-z0-9]/.test(t)));
+}
+
+/**
+ * Distinctive words of the query that none of the candidate's names contain
+ * (e.g. "memory snow" vs plain "Re:Zero"). Numbers are handled elsewhere.
+ */
+export function missingTokens(query: string, names: (string | null | undefined)[]): string[] {
+  const pool = new Set(names.filter(Boolean).flatMap((n) => tokens(n as string)));
+  const poolList = [...pool];
+  return tokens(query).filter((t) => {
+    if (/^\d+$/.test(t)) return false;
+    if (pool.has(t)) return false;
+    // Tolerate spelling variants ("okarimashu" vs "okarishimasu").
+    return !poolList.some((p) => diceCoefficient(t, p) >= 0.7);
+  });
 }

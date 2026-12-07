@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MediaMetadata } from "../src/shared/domain";
 import { titleSimilarity } from "../src/server/lib/text";
-import { confidenceFor, decide, displayTitles, mergeUserFields, rank } from "../src/server/services/matching";
+import { canAutoMerge, confidenceFor, decide, displayTitles, mergeUserFields, rank } from "../src/server/services/matching";
 import { computeFranchiseKeys } from "../src/server/services/franchise.service";
 
 function meta(p: Partial<MediaMetadata>): MediaMetadata {
@@ -84,5 +84,53 @@ describe("computeFranchiseKeys", () => {
     expect(keys.get("a")).toBe("al:10");
     expect(keys.get("c")).toBe("al:10");
     expect(keys.get("d")).toBeNull();
+  });
+});
+
+describe("subtitle-aware matching", () => {
+  it("does not confuse an OVA arc with the main series", () => {
+    const ctx = {
+      queries: ["Re:Zero kara Hajimeru Isekai Seikatsu Memory Snow", "Re:Zero kara Hajimeru Isekai Seikatsu", "Memory Snow"],
+      formatHint: null,
+      yearHint: null,
+    };
+    const ranked = rank(ctx, [
+      meta({ externalId: "21355", titleRomaji: "Re:Zero kara Hajimeru Isekai Seikatsu", popularity: 900000 }),
+      meta({ externalId: "21355-ms", titleRomaji: "Re:Zero kara Hajimeru Isekai Seikatsu: Memory Snow", format: "MOVIE" }),
+    ]);
+    expect(ranked[0].meta.externalId).toBe("21355-ms");
+    expect(confidenceFor(ctx, ranked[1].meta)).toBeLessThan(0.85);
+  });
+
+  it("keeps aliases separated by a dash", () => {
+    const ctx = { queries: ["Kanojo Okarimashu Rent a Girlfriend", "Kanojo Okarimashu", "Rent a Girlfriend"], formatHint: null, yearHint: null };
+    const c = confidenceFor(ctx, meta({ titleRomaji: "Kanojo, Okarishimasu", titleEnglish: "Rent-a-Girlfriend" }));
+    expect(c).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("treats Ω as a season marker", () => {
+    expect(titleSimilarity("Isekai Maou to Shoukan Shoujo no Dorei Majutsu Ω", "Isekai Maou to Shoukan Shoujo no Dorei Majutsu")).toBeLessThan(0.85);
+  });
+
+  it("penalizes the main series when specials were asked", () => {
+    const ctx = { queries: ["Lord of Mysteries"], formatHint: "SPECIAL" as const, yearHint: null };
+    expect(confidenceFor(ctx, meta({ titleEnglish: "Lord of Mysteries", format: "TV" }))).toBeLessThan(
+      confidenceFor(ctx, meta({ titleEnglish: "Lord of Mysteries", format: "SPECIAL" })),
+    );
+  });
+});
+
+describe("canAutoMerge", () => {
+  const existing = { matchStatus: "matched", matchConfidence: 0.97, status: "watched", rawInput: "Devils Line", titleDisplay: "Devils' Line" } as const;
+  it("merges a pending line into an already-watched title", () => {
+    expect(canAutoMerge(existing, { status: "pending", rawInput: "Devils' Line", titleDisplay: "x" }, 0.95, false)).toBe(true);
+  });
+  it("does not merge two different watched lines", () => {
+    expect(
+      canAutoMerge(existing, { status: "watched", rawInput: "Devils Line OVA especial", titleDisplay: "x" }, 0.95, false),
+    ).toBe(false);
+  });
+  it("does not merge unsure matches", () => {
+    expect(canAutoMerge(existing, { status: "pending", rawInput: "Devils Line", titleDisplay: "x" }, 0.86, false)).toBe(false);
   });
 });

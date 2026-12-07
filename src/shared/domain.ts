@@ -72,6 +72,13 @@ export interface MediaMetadata {
   originCountry?: string | null;
 }
 
+/** A line of the original lists that was folded into another entry. */
+export interface MergedInput {
+  rawInput: string | null;
+  seedKey: string | null;
+  status: TitleStatus;
+}
+
 export interface Title {
   id: string;
   status: TitleStatus;
@@ -110,6 +117,7 @@ export interface Title {
   yearHint: number | null;
   rawInput: string | null;
   seedKey: string | null;
+  mergedInputs: MergedInput[];
   legacyRating: number | null;
   legacyVotes: number | null;
   personalRating: number | null;

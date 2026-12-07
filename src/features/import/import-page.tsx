@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Header } from "@/features/library/header";
 import { api, type BatchResult } from "@/lib/api-client";
+import { VerifyPanel } from "./verify-panel";
 import { errorMessage, useInvalidateLibrary, useSession, useStats } from "@/lib/queries";
 
 type LogItem = BatchResult["items"][number];
@@ -182,6 +183,8 @@ export function ImportPage() {
             </Button>
           </Link>
         </Step>
+
+        {total > 0 && <VerifyPanel onRestored={() => refetch()} />}
 
         {log.length > 0 && (
           <section className="rounded-2xl border border-ink-700/70 overflow-hidden">

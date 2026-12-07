@@ -11,7 +11,7 @@ import type {
 import { AppError, NotFoundError } from "../lib/errors";
 import { basicNormalize } from "../lib/text";
 import { CARD_COLUMNS, cardFromRow, fromRow, searchTextFor, toRow } from "./title.mapper";
-import type { FranchiseNode, TitleInsert, TitlePatch, TitleRepository } from "./title.repository";
+import type { FranchiseNode, SeedRef, TitleInsert, TitlePatch, TitleRepository } from "./title.repository";
 import { emptyStats } from "./stats";
 
 const TABLE = "titles";
@@ -207,6 +207,31 @@ export class SupabaseTitleRepository implements TitleRepository {
         if (error) dbError(error, "Franquicias");
       }
     }
+  }
+
+  async seedRefs(): Promise<SeedRef[]> {
+    const out: SeedRef[] = [];
+    const page = 1000;
+    for (let from = 0; ; from += page) {
+      const { data, error } = await this.db
+        .from(TABLE)
+        .select("id, seed_key, merged_inputs, title_display, status, match_status")
+        .order("id")
+        .range(from, from + page - 1);
+      if (error) dbError(error, "Verificación");
+      for (const r of data ?? []) {
+        out.push({
+          id: r.id,
+          seedKey: r.seed_key,
+          mergedSeedKeys: ((r.merged_inputs ?? []) as { seedKey: string | null }[]).map((m) => m.seedKey).filter((k): k is string => Boolean(k)),
+          titleDisplay: r.title_display,
+          status: r.status,
+          matchStatus: r.match_status,
+        });
+      }
+      if (!data || data.length < page) break;
+    }
+    return out;
   }
 
   async stats(): Promise<LibraryStats> {

@@ -62,6 +62,7 @@ function normalizeSeasonWords(s: string): string {
       const n = Number(ORDINALS_ES[w.toLowerCase()]);
       return `${englishOrdinal(n)} Season`;
     })
+    .replace(/\bparte\s+(\d+)\b/gi, "Part $1")
     .replace(/\s+/g, " ")
     .trim();
 }

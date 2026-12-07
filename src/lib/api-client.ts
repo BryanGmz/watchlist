@@ -75,6 +75,21 @@ export interface BatchResult {
   items: { id: string; input: string; status: string; title: string; confidence: number | null }[];
 }
 
+export type VerifyState = "ok" | "review" | "not_found" | "unprocessed" | "merged" | "missing";
+
+export interface VerifyReport {
+  lines: number;
+  counts: Record<VerifyState, number>;
+  items: {
+    seedKey: string;
+    rawInput: string;
+    list: "watched" | "pending";
+    state: VerifyState;
+    titleId: string | null;
+    titleDisplay: string | null;
+  }[];
+}
+
 export const api = {
   list: (p: ListParams) => request<Paginated<TitleCard>>(`/api/titles?${toQuery(p)}`),
   detail: (id: string) => request<TitleDetail>(`/api/titles/${id}`),
@@ -101,6 +116,9 @@ export const api = {
   importSeed: () => request<{ inserted: number; total: number }>(`/api/import/seed`, { method: "POST" }),
   importRun: (batchSize: number) =>
     request<BatchResult>(`/api/import/run`, { method: "POST", body: JSON.stringify({ batchSize }) }),
-  importRequeue: (statuses: ("not_found" | "needs_review")[]) =>
+  importVerify: () => request<VerifyReport>(`/api/import/verify`),
+  importRestore: (seedKeys: string[]) =>
+    request<{ restored: number }>(`/api/import/restore`, { method: "POST", body: JSON.stringify({ seedKeys }) }),
+  importRequeue: (statuses: ("not_found" | "needs_review" | "matched")[]) =>
     request<{ requeued: number }>(`/api/import/requeue`, { method: "POST", body: JSON.stringify({ statuses }) }),
 };

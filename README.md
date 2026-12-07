@@ -40,7 +40,7 @@ Reglas:
 
 ### 1. Supabase
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. Abre **SQL Editor**, pega el contenido de `supabase/migrations/0001_init.sql` y ejecútalo.
+2. Abre **SQL Editor** y ejecuta, en orden, cada archivo de `supabase/migrations/` (`0001_init.sql`, `0002_merged_inputs.sql`, …).
 3. En **Project Settings → API** copia la *Project URL* y la clave **service_role**.
 
 ### 2. TMDB
@@ -57,6 +57,7 @@ En [themoviedb.org](https://www.themoviedb.org/settings/api) → *API*, copia la
 2. **Importar → Cargar lista inicial** (inserta las ~1100 líneas de `data/raw/`).
 3. **Empezar**: la página completa los datos por lotes respetando el límite de AniList (deja la pestaña abierta; si la cierras, retoma donde quedó).
 4. Revisa los marcados como **Por revisar** y elige el título correcto con un clic.
+5. En **Verificar mi lista** comprueba que cada línea original esté en tu biblioteca; restaura las que falten o separa las fusionadas.
 
 ## Desarrollo local
 
@@ -85,5 +86,6 @@ npm run dev
 | GET / POST | `/api/titles/:id/match` (candidatos / fijar coincidencia) | admin |
 | GET | `/api/search?q=&scope=all\|anime\|other` | admin |
 | GET | `/api/stats` | público |
-| POST | `/api/import/seed`, `/api/import/run`, `/api/import/requeue`, `/api/import/franchises` | admin |
+| POST | `/api/import/seed`, `/api/import/run`, `/api/import/requeue`, `/api/import/restore`, `/api/import/franchises` | admin |
+| GET | `/api/import/verify` | admin |
 | GET/POST | `/api/auth/session`, `/api/auth/login`, `/api/auth/logout` | — |

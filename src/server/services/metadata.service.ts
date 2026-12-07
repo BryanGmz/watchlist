@@ -91,7 +91,7 @@ export class MetadataService {
       out.set(e.id, {
         status,
         best: meta,
-        confidence: best?.confidence ?? list[0]?.confidence ?? null,
+        confidence: Math.min(1, best?.confidence ?? list[0]?.confidence ?? 0) || null,
         candidates: list.slice(0, 6).map((r) => toCandidate(r.meta, r.confidence)),
       });
     }

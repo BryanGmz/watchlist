@@ -12,7 +12,7 @@ import type {
 import { ConflictError, NotFoundError } from "../lib/errors";
 import { basicNormalize } from "../lib/text";
 import { searchTextFor, toCard } from "./title.mapper";
-import type { FranchiseNode, TitleInsert, TitlePatch, TitleRepository } from "./title.repository";
+import type { FranchiseNode, SeedRef, TitleInsert, TitlePatch, TitleRepository } from "./title.repository";
 import { computeStats } from "./stats";
 
 const STATUS_ORDER = { pending: 0, watching: 1, watched: 2, dropped: 3 } as const;
@@ -54,6 +54,7 @@ function defaults(input: TitleInsert): Omit<Title, "id" | "createdAt" | "updated
     yearHint: null,
     rawInput: null,
     seedKey: null,
+    mergedInputs: [],
     legacyRating: null,
     legacyVotes: null,
     personalRating: null,
@@ -228,6 +229,17 @@ export class MemoryTitleRepository implements TitleRepository {
       if (r) r.franchiseKey = u.franchiseKey;
     }
     this.persist();
+  }
+
+  async seedRefs(): Promise<SeedRef[]> {
+    return [...this.rows.values()].map((r) => ({
+      id: r.id,
+      seedKey: r.seedKey,
+      mergedSeedKeys: (r.mergedInputs ?? []).map((m) => m.seedKey).filter((k): k is string => Boolean(k)),
+      titleDisplay: r.titleDisplay,
+      status: r.status,
+      matchStatus: r.matchStatus,
+    }));
   }
 
   async stats(): Promise<LibraryStats> {
